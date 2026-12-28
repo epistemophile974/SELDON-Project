@@ -2,26 +2,25 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-def masked_softmax(scores, mask= None):
-    """
-    Applique un softmax sur la dernière dimension en masquant les positions interdites.
-    mask: booléen broadcastable vers scores.shape, True = position autorisée.
-    """
-    if mask is not None:
-        mask = mask.to(device=scores.device, dtype=torch.bool)
-        mask = mask.expand_as(scores)
-        neg_inf = torch.finfo(scores.dtype).min
-        scores = scores.masked_fill(~mask, neg_inf)
+def masked_softmax(scores: torch.Tensor, mask: torch.Tensor | None = None) -> torch.Tensor:
+    if mask is None:
+        return F.softmax(scores, dim=-1)
 
-    probs = F.softmax(scores, dim=-1)
+    mask = mask.to(device=scores.device, dtype=torch.bool).expand_as(scores)
+    has_valid = mask.any(dim=-1, keepdim=True)  # True si au moins une clé est autorisée
 
-    # Si une ligne entière est masquée
-    if mask is not None:
-        probs = probs * mask.to(probs.dtype)
-        denom = probs.sum(dim=-1, keepdim=True).clamp_min(1e-12)
-        probs = probs / denom
+    # On met -inf uniquement là où c'est masqué, mais on garde 0.0 en secours pour éviter NaN
+    neg_inf = torch.finfo(scores.dtype).min
+    safe_scores = torch.where(mask, scores, torch.full_like(scores, neg_inf))
 
-    return probs
+    # Si une ligne est entièrement masquée, on remplace ses scores par 0 avant softmax
+    # (la sortie sera ensuite mise à 0 par has_valid)
+    softmax_input = torch.where(has_valid, safe_scores, torch.zeros_like(scores))
+    probs = F.softmax(softmax_input, dim=-1)
+
+    # Zéro partout où la ligne était entièrement masquée
+    return torch.where(has_valid, probs, torch.zeros_like(probs))
+
 
 class DotProductAttention(nn.Module):
   def __init__(self, dropout=0.0):
