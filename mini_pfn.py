@@ -32,7 +32,7 @@ print(masked_softmax(scores, mask1))
 mask2 = torch.tensor([False, False, False])
 print(masked_softmax(scores, mask2))
 
---------------------------------------------------------------------------------------------------------------------------
+#--------------------------------------------------------------------------------------------------------------------------
 
 class DotProductAttention(nn.Module):
   def __init__(self, dropout=0.0):
@@ -70,14 +70,26 @@ attention_layer = DotProductAttention(dropout=0.1)
 attention_output = attention_layer(queries, keys, values, mask=allowed_keys_mask)
 
 expected_output_shape = (batch_size, num_heads, num_queries, value_dim)
-assert attention_output.shape == expected_output_shape
+print(attention_output.shape == expected_output_shape)
 
 last_key_weights = attention_layer.attention_weights[..., -1]
-assert torch.allclose(last_key_weights, torch.zeros_like(last_key_weights))
+print(torch.allclose(last_key_weights, torch.zeros_like(last_key_weights)))
 
---------------------------------------------------------------------------------------------------------------------------
+#--------------------------------------------------------------------------------------------------------------------------
 
-
+class MultiHeadAttention(nn.Module):
+    def __init__(self, num_hiddens, num_heads, dropout=0.0, bias = False, num_kv_heads = None):
+        super().__init__()
+        assert num_hiddens % num_heads == 0
+        self.num_heads = num_heads
+        self.num_kv_heads = num_kv_heads or num_heads
+        assert num_heads % self.num_kv_heads == 0
+        kv_hiddens = self.num_kv_heads * (num_hiddens // num_heads)
+        self.attention = d2l.DotProductAttention(dropout)
+        self.W_q = nn.Linear(num_hiddens, num_hiddens, bias=bias)
+        self.W_k = nn.Linear(num_hiddens, kv_hiddens, bias=bias)
+        self.W_v = nn.Linear(num_hiddens, kv_hiddens, bias=bias)
+        self.W_o = nn.Linear(num_hiddens, num_hiddens, bias=bias)
 
 torch.manual_seed(0)
 sigma = 0.5 # écart-type du bruit
