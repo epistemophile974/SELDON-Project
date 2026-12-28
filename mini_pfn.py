@@ -1,3 +1,4 @@
+import math
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -21,6 +22,17 @@ def masked_softmax(scores: torch.Tensor, mask: torch.Tensor | None = None) -> to
     # Zéro partout où la ligne était entièrement masquée
     return torch.where(has_valid, probs, torch.zeros_like(probs))
 
+#VERIFICATION POUR masked_softmax
+scores =torch.tensor([2.0, 1.0, 5.0])
+print(masked_softmax(scores))
+
+mask1 = torch.tensor([True, True, False])
+print(masked_softmax(scores, mask1))
+
+mask2 = torch.tensor([False, False, False])
+print(masked_softmax(scores, mask2))
+
+--------------------------------------------------------------------------------------------------------------------------
 
 class DotProductAttention(nn.Module):
   def __init__(self, dropout=0.0):
@@ -38,18 +50,32 @@ class DotProductAttention(nn.Module):
         scores = (queries @ keys.transpose(-2, -1)) / math.sqrt(d)
         self.attention_weights = masked_softmax(scores, mask)
         return self.dropout(self.attention_weights) @ values
-  
-scores = torch.tensor([[2.0, 1.0, 5.0]])
 
-# 1. mask = None -> softmax normal
-print(F.softmax(scores, dim=-1))
-# ~ tensor([[0.0471, 0.0173, 0.9356]])
 
-# 2. mask -> interdit la 3e position (celle qui avait 5.0)
-mask = torch.tensor([[True, True, False]])
-masked_scores = scores.masked_fill(~mask, float("-inf"))
-print(F.softmax(masked_scores, dim=-1))
-# ~ tensor([[0.7311, 0.2689, 0.0000]])
+#VERIFICATION POUR DotProductAttention
+batch_size = 2
+num_heads = 4
+num_queries = 5
+num_keys = 6
+key_dim = 32
+value_dim = 16
+queries = torch.randn(batch_size, num_heads, num_queries, key_dim)
+keys = torch.randn(batch_size, num_heads, num_keys, key_dim)
+values = torch.randn(batch_size, num_heads, num_keys, value_dim)
+
+allowed_keys_mask = torch.ones(batch_size, 1, num_queries, num_keys, dtype=torch.bool)
+allowed_keys_mask[..., -1] = False  # interdit d'attendre la dernière clé
+
+attention_layer = DotProductAttention(dropout=0.1)
+attention_output = attention_layer(queries, keys, values, mask=allowed_keys_mask)
+
+expected_output_shape = (batch_size, num_heads, num_queries, value_dim)
+assert attention_output.shape == expected_output_shape
+
+last_key_weights = attention_layer.attention_weights[..., -1]
+assert torch.allclose(last_key_weights, torch.zeros_like(last_key_weights))
+
+--------------------------------------------------------------------------------------------------------------------------
 
 
 
