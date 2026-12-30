@@ -32,5 +32,5 @@ scripts/          # Scripts de benchmark
 - Ke et al. (2017) — "LightGBM: A Highly Efficient Gradient Boosting Decision Tree" (NeurIPS 2017)
 
 #### PFN & Deep Learning
-- Zhang et al. — "Dive into Deep Learning (d2l.ai)" (bases réseaux, attention, implémentation)
+- Zhang et al. — "Dive into Deep Learning (d2l.ai)"
 - Hollmann et al. — "TabPFN"
