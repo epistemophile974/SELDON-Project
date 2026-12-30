@@ -1,6 +1,6 @@
 # SELDON-Project
 
-Implémentations **from scratch** (Python/NumPy) de modèles tabulaires classiques et modernes — **Gradient Boosting**, **XGBoost**, **LightGBM** et un **PFN (Prior-Fitted Network)** — dans le but de comprendre leurs mécanismes internes en profondeur et de les comparer à des baselines modernes, dont **Seldon** (Neuralk AI).
+Implémentations **from scratch** en Python de modèles tabulaires classiques et modernes — **Gradient Boosting**, **XGBoost**, **LightGBM** et un **PFN (Prior-Fitted Network)** — dans le but de comprendre leurs mécanismes internes en profondeur et de les comparer à des baselines modernes, dont **Seldon** (Neuralk AI).
 
 Projet réalisé dans le cadre de la préparation de mon stage chez **Neuralk AI**.
 
