@@ -26,7 +26,6 @@ scripts/          # Scripts de benchmark
 ```
 ## Références & Ressources
 
-```text
 # GBDT & Arbres de décision
 - Stanford CS229 — Lecture notes on Decision Trees
 - Chen & Guestrin (2016) — "XGBoost: A Scalable Tree Boosting System" (arXiv:1603.02754)
