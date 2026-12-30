@@ -20,10 +20,7 @@ Projet réalisé dans le cadre de la préparation de mon stage chez **Neuralk AI
 ## Architecture du dépôt
 
 ```text
-src/tabular_scratch/
-├── core/         # Splits, contraintes, métriques partagées
-├── models/       # gbm.py, xgboost.py, lightgbm.py, pfn.py
-└── benchmarks/   # Jeux de données et runner de comparaison
+models/       # gbm.py, xgboost.py, lightgbm.py, pfn.py
 tests/            # Tests unitaires et contrats fit/predict (pytest)
 scripts/          # Scripts de benchmark
 
