@@ -12,9 +12,18 @@ Projet réalisé dans le cadre de la préparation de mon stage chez **Neuralk AI
 
 ## État d'avancement
 
-- [x] **Gradient Boosting (GBM)** — régression MSE, arbres de décision maison
-- [x] **XGBoost** — ordre 2 (gradients/hessiennes), régularisation $\lambda$ et $\gamma$, `colsample_bytree`, `random_state`
-- [ ] **LightGBM** — à venir (histogrammes / stratégie *leaf-wise*)
-- [ ] **PFN** — à venir (inférence en contexte)
-- [ ] **Benchmarks** — comparaison synthétique vs `scikit-learn` et **Seldon** (Neuralk AI)
+- [x] **Gradient Boosting (GBM)**
+- [x] **XGBoost**
+- [ ] **LightGBM**
+- [ ] **PFN**
+
+## Architecture du dépôt
+
+```text
+src/tabular_scratch/
+├── core/         # Splits, contraintes, métriques partagées
+├── models/       # gbm.py, xgboost.py, lightgbm.py, pfn.py
+└── benchmarks/   # Jeux de données et runner de comparaison
+tests/            # Tests unitaires et contrats fit/predict (pytest)
+scripts/          # Scripts de benchmark
 
