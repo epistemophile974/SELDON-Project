@@ -107,7 +107,7 @@ def main():
     print(f"Baseline moyenne (Test RMSE) : {baseline_rmse:.4f}\n")
 
     for param_name, values in grids:
-        res = evaluate_param_curve(
+        res = evaluate_param(
             X_train, y_train_arr, X_test, y_test_arr, base_params, param_name, values
         )
         results.append((param_name, res))
