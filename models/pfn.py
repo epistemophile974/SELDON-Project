@@ -3,102 +3,92 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-def masked_softmax(scores: torch.Tensor, mask: torch.Tensor | None = None) -> torch.Tensor:
-    if mask is None:
-        return F.softmax(scores, dim=-1)
 
-    mask = mask.to(device=scores.device, dtype=torch.bool).expand_as(scores)
-    has_valid = mask.any(dim=-1, keepdim=True)  # True si au moins une clé est autorisée
+def scaled_dot_product(q, k, v, mask=None, retain_attention_grad=False):
+    d_k = q.size(-1)
+    attention_logits = torch.matmul(q, k.transpose(-2, -1)) / math.sqrt(d_k)
 
-    # On met -inf uniquement là où c'est masqué, mais on garde 0.0 en secours pour éviter NaN
-    neg_inf = torch.finfo(scores.dtype).min
-    safe_scores = torch.where(mask, scores, torch.full_like(scores, neg_inf))
+    if mask is not None:
+        # Supporte les masques booléens/0-1 (True/1 = autorisé, False/0 = masqué)
+        mask_bool = mask.to(dtype=torch.bool, device=attention_logits.device)
+        attention_logits = attention_logits.masked_fill(~mask_bool, -1e9)
 
-    # Si une ligne est entièrement masquée, on remplace ses scores par 0 avant softmax
-    # (la sortie sera ensuite mise à 0 par has_valid)
-    softmax_input = torch.where(has_valid, safe_scores, torch.zeros_like(scores))
-    probs = F.softmax(softmax_input, dim=-1)
+    attention = F.softmax(attention_logits, dim=-1)
 
-    # Zéro partout où la ligne était entièrement masquée
-    return torch.where(has_valid, probs, torch.zeros_like(probs))
+    if retain_attention_grad and attention.requires_grad:
+        attention.retain_grad()
 
-#VERIFICATION POUR masked_softmax
-scores =torch.tensor([2.0, 1.0, 5.0])
-print(masked_softmax(scores))
+    output_values = torch.matmul(attention, v)
+    return output_values, attention
 
-mask1 = torch.tensor([True, True, False])
-print(masked_softmax(scores, mask1))
-
-mask2 = torch.tensor([False, False, False])
-print(masked_softmax(scores, mask2))
-
-#--------------------------------------------------------------------------------------------------------------------------
-
-class DotProductAttention(nn.Module):
-  def __init__(self, dropout=0.0):
-    super().__init__()
-    self.dropout = nn.Dropout(dropout)
-    self.attention_weights = None
-
-  # Shape of queries: (..., no. of queries, d)
-  # Shape of keys: (..., no. of key-value pairs, d)
-  # Shape of values: (..., no. of key-value pairs, value dimension)
-  # mask: boolean, broadcastable to (..., no. of queries, no. of keys), True where a query may attend to a key
-  
-  def forward(self, queries, keys, values, mask=None):
-        d = queries.shape[-1]
-        scores = (queries @ keys.transpose(-2, -1)) / math.sqrt(d)
-        self.attention_weights = masked_softmax(scores, mask)
-        return self.dropout(self.attention_weights) @ values
-
-
-#VERIFICATION POUR DotProductAttention
-batch_size = 2
-num_heads = 4
-num_queries = 5
-num_keys = 6
-key_dim = 32
-value_dim = 16
-queries = torch.randn(batch_size, num_heads, num_queries, key_dim)
-keys = torch.randn(batch_size, num_heads, num_keys, key_dim)
-values = torch.randn(batch_size, num_heads, num_keys, value_dim)
-
-allowed_keys_mask = torch.ones(batch_size, 1, num_queries, num_keys, dtype=torch.bool)
-allowed_keys_mask[..., -1] = False  # interdit d'attendre la dernière clé
-
-attention_layer = DotProductAttention(dropout=0.1)
-attention_output = attention_layer(queries, keys, values, mask=allowed_keys_mask)
-
-expected_output_shape = (batch_size, num_heads, num_queries, value_dim)
-print(attention_output.shape == expected_output_shape)
-
-last_key_weights = attention_layer.attention_weights[..., -1]
-print(torch.allclose(last_key_weights, torch.zeros_like(last_key_weights)))
-
-#--------------------------------------------------------------------------------------------------------------------------
 
 class MultiHeadAttention(nn.Module):
-    def __init__(self, num_hiddens, num_heads, dropout=0.0, bias = False, num_kv_heads = None):
+    def __init__(self, input_dim, concat_heads_dim, num_heads):
         super().__init__()
-        assert num_hiddens % num_heads == 0
+        assert concat_heads_dim % num_heads == 0
+
+        self.concat_heads_dim = concat_heads_dim
         self.num_heads = num_heads
-        self.num_kv_heads = num_kv_heads or num_heads
-        assert num_heads % self.num_kv_heads == 0
-        kv_hiddens = self.num_kv_heads * (num_hiddens // num_heads)
-        self.attention = d2l.DotProductAttention(dropout)
-        self.W_q = nn.Linear(num_hiddens, num_hiddens, bias=bias)
-        self.W_k = nn.Linear(num_hiddens, kv_hiddens, bias=bias)
-        self.W_v = nn.Linear(num_hiddens, kv_hiddens, bias=bias)
-        self.W_o = nn.Linear(num_hiddens, num_hiddens, bias=bias)
+        self.head_dim = concat_heads_dim // num_heads
 
-torch.manual_seed(0)
-sigma = 0.5 # écart-type du bruit
+        self.qkv_proj = nn.Linear(input_dim, 3 * concat_heads_dim)
+        self.o_proj = nn.Linear(concat_heads_dim, concat_heads_dim)
 
-def batch(B, n):
-    a = torch.randn(B, 1)
-    x = 4*torch.rand(B, n+1) - 2
-    y = a*x + S*torch.randn(B, n+1)
-    cible = y[:, -1].clone()
-    flag = torch.zeros(B, n+1); flag[:, -1] = 1
-    y[:, -1] = 0 
-    return torch.stack([x, y, flag], -1), cible
+        self._reset_parameters()
+
+    def _reset_parameters(self):
+        nn.init.xavier_uniform_(self.qkv_proj.weight)
+        nn.init.zeros_(self.qkv_proj.bias)
+        nn.init.xavier_uniform_(self.o_proj.weight)
+        nn.init.zeros_(self.o_proj.bias)
+
+    def forward(self, x, mask=None, return_attention=False, retain_attention_grad=False):
+        batch_size, seq_length, _ = x.size()
+        qkv = self.qkv_proj(x)
+
+        qkv = qkv.reshape(batch_size, seq_length, self.num_heads, 3 * self.head_dim)
+        qkv = qkv.permute(0, 2, 1, 3)
+        q, k, v = qkv.chunk(3, dim=-1)
+
+        values, attention = scaled_dot_product(
+            q,
+            k,
+            v,
+            mask=mask,
+            retain_attention_grad=retain_attention_grad,
+        )
+
+        values = values.permute(0, 2, 1, 3).reshape(batch_size, seq_length, self.concat_heads_dim)
+        o = self.o_proj(values)
+
+        if return_attention:
+            return o, attention
+        return o
+
+
+class EncoderBlock(nn.Module):
+    def __init__(self, input_dim, num_heads, dim_feedforward, dropout=0.0):
+        super().__init__()
+
+        self.self_attention = MultiHeadAttention(input_dim, input_dim, num_heads)
+
+        self.MLP = nn.Sequential(
+            nn.Linear(input_dim, dim_feedforward),
+            nn.Dropout(dropout),
+            nn.ReLU(inplace=True),
+            nn.Linear(dim_feedforward, input_dim),
+        )
+
+        self.norm1 = nn.LayerNorm(input_dim)
+        self.norm2 = nn.LayerNorm(input_dim)
+        self.dropout = nn.Dropout(dropout)
+
+    def forward(self, x, mask=None, return_attention=False, retain_attention_grad=False):
+        attention_out, attention = self.self_attention(
+            x,
+            mask=mask,
+            return_attention=True,
+            retain_attention_grad=retain_attention_grad,
+        )
+
+        
