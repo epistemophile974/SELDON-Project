@@ -26,11 +26,11 @@ scripts/          # Scripts de benchmark
 ```
 ## Références & Ressources
 
-### GBDT & Arbres de décision
+#### GBDT & Arbres de décision
 - Stanford CS229 — Lecture notes on Decision Trees
 - Chen & Guestrin (2016) — "XGBoost: A Scalable Tree Boosting System" (arXiv:1603.02754)
 - Ke et al. (2017) — "LightGBM: A Highly Efficient Gradient Boosting Decision Tree" (NeurIPS 2017)
 
-# PFN & Deep Learning
+#### PFN & Deep Learning
 - Zhang et al. — "Dive into Deep Learning (d2l.ai)" (bases réseaux, attention, implémentation)
 - Hollmann et al. — "TabPFN"
