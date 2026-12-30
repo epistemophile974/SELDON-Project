@@ -17,13 +17,6 @@ Projet réalisé dans le cadre de la préparation de mon stage chez **Neuralk AI
 - [ ] **LightGBM**
 - [ ] **PFN**
 
-## Architecture du dépôt
-
-```text
-models/       # gbm.py, xgboost.py, lightgbm.py, pfn.py
-tests/            # Tests unitaires et contrats fit/predict (pytest)
-scripts/          # Scripts de benchmark
-```
 ## Références & Ressources
 
 #### GBDT & Arbres de décision
