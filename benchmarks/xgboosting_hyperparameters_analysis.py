@@ -5,7 +5,7 @@ import numpy as np
 from sklearn.metrics import root_mean_squared_error
 
 from benchmarks.dataset import X_test, X_train, y_test, y_train
-from models.xgboost import XGBoost
+from models.xgboosting import XGBoost
 
 
 def evaluate_param(X_train, y_train, X_test, y_test, base_params, param_name, values, seed=42):
