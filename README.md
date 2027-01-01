@@ -17,6 +17,10 @@ Projet réalisé en vu d'une candidature pour un stage chez **Neuralk AI**.
 - [ ] **LightGBM**
 - [ ] **PFN**
 
+## Limites du projet
+- Benchmarks comprend des données propres, loin de la réalité :
+-  
+
 ## Références & Ressources
 
 #### GBDT & Arbres de décision
